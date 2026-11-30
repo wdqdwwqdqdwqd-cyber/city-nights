@@ -24,6 +24,11 @@ h1{font-size:30px;line-height:1;margin:0 0 10px;letter-spacing:2px}p{color:#c1cd
 #phone{position:fixed;right:12px;top:50%;transform:translateY(-50%);width:min(280px,78vw);background:#101820f5;border:2px solid #aab8c0;border-radius:24px;padding:14px;z-index:4;display:none;pointer-events:auto;box-shadow:0 15px 50px #000b}
 #phone button{min-width:0;width:100%;margin:4px 0}.phoneTop{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
 #phoneContent{font-size:12px;color:#d7e0e4;max-height:48vh;overflow:auto}
+ #wanted{position:absolute;top:78px;right:12px;text-align:right;display:none}
+ #rotateNotice{display:none;position:fixed;inset:0;z-index:20;background:#071016;color:white;align-items:center;justify-content:center;text-align:center;padding:28px;font-weight:800;letter-spacing:1px}
+ .store-sign{font-weight:900;letter-spacing:2px}
+ @media(orientation:portrait){#rotateNotice{display:flex}}
+ @media(orientation:landscape){#rotateNotice{display:none}}
 @media(min-width:850px){#stickBase{width:100px;height:100px}#stick{left:25px;top:25px}#bottom{max-width:900px;margin:auto;left:0;right:0}}
 </style>
 </head>
@@ -32,10 +37,11 @@ h1{font-size:30px;line-height:1;margin:0 0 10px;letter-spacing:2px}p{color:#c1cd
 <div id="hud">
  <div id="brand" class="panel">CITY NIGHTS <span class="small"> / REVAMP</span></div>
  <div id="stats" class="panel"><div class="small">CASH</div><div class="big" id="cash">$500</div><div class="small">DISTRICT</div><div class="big" id="district">DOWNTOWN</div><div class="small">MODE</div><div class="big" id="mode">ON FOOT</div></div>
- <div id="objective" class="panel"><div class="small">CURRENT OBJECTIVE</div><div class="big" id="task">Explore the city</div></div><div id="toast"></div>
+ <div id="objective" class="panel"><div class="small">CURRENT OBJECTIVE</div><div class="big" id="task">Explore the city</div></div><div id="toast"></div><div id="wanted" class="panel"><div class="small">CITY ALERT</div><div class="big" id="stars">☆☆☆☆☆</div></div>
  <div id="bottom"><div id="stickBase"><div id="stick"></div></div>
- <div id="right"><div class="stack"><button id="sprint">SPRINT</button><button id="jump">JUMP</button><button id="phoneBtn">PHONE</button></div><div class="stack"><button id="interact">ENTER CAR</button><button id="jobBtn">MISSIONS</button><button id="shopBtn">SHOP</button></div></div></div>
+ <div id="right"><div class="stack"><button id="sprint">SPRINT</button><button id="jump">JUMP</button><button id="phoneBtn">PHONE</button><button id="cameraBtn">3RD PERSON</button></div><div class="stack"><button id="interact">ENTER CAR</button><button id="jobBtn">MISSIONS</button><button id="shopBtn">STORES</button><button id="weatherBtn">WEATHER</button></div></div></div>
 </div>
+<div id="rotateNotice">ROTATE YOUR PHONE SIDEWAYS<br><span style="font-size:12px;font-weight:500;letter-spacing:0">CITY NIGHTS plays in landscape</span></div>
 <div id="menu"><div class="card"><div class="small">OPEN-WORLD CITY SIMULATOR</div><h1>CITY<br>NIGHTS</h1><p>A larger neon city with pedestrians, traffic, missions, shops and a working in-game phone. This is an evolving browser-game prototype.</p><p><b>Mobile:</b> left joystick to move, drag the right side to look, buttons for actions. <b>Desktop:</b> WASD, mouse drag, Shift, Space, E.</p><button id="start" style="width:100%;background:#28734e">ENTER THE CITY</button></div></div>
 <div id="modal"><div class="card"><div class="phoneTop"><b id="modalTitle">MISSIONS</b><button id="modalClose">CLOSE</button></div><div id="modalBody"></div></div></div>
 <div id="phone"><div class="phoneTop"><b>CITY PHONE</b><button id="phoneClose" style="width:auto">X</button></div><div id="phoneContent"></div></div>
@@ -46,26 +52,28 @@ const $=id=>document.getElementById(id), mount=$('game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x819eae);scene.fog=new THREE.Fog(0x819eae,100,420);
 const camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,800);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;mount.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xd9edff,0x354333,2.1));
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;renderer.outputColorSpace=THREE.SRGBColorSpace;mount.appendChild(renderer.domElement);
+const hemi=new THREE.HemisphereLight(0xd9edff,0x354333,2.1);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe4c0,2.3);sun.position.set(-70,100,45);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-180;sun.shadow.camera.right=180;sun.shadow.camera.top=180;sun.shadow.camera.bottom=-180;scene.add(sun);
 const mat=(c,r=.8,m=0)=>new THREE.MeshStandardMaterial({color:c,roughness:r,metalness:m});
 const asphalt=mat(0x30383d),walk=mat(0x777d78),grass=mat(0x34543c),glass=mat(0x315565,.25,.35),white=mat(0xe8e3d7);
 function box(p,x,y,z,w,h,d,m){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(900,900),grass);ground.rotation.x=-Math.PI/2;scene.add(ground);
+const rainGeo=new THREE.BufferGeometry(),rainCount=650,rainPos=new Float32Array(rainCount*3);for(let i=0;i<rainCount;i++){rainPos[i*3]=(Math.random()-.5)*180;rainPos[i*3+1]=Math.random()*55;rainPos[i*3+2]=(Math.random()-.5)*180}rainGeo.setAttribute('position',new THREE.BufferAttribute(rainPos,3));const rain=new THREE.Points(rainGeo,new THREE.PointsMaterial({color:0xb8d9eb,size:.12,transparent:true,opacity:.65}));rain.visible=false;scene.add(rain);
 // Expanded 13 x 13 street grid
 for(let n=-6;n<=6;n++){box(scene,n*38,.02,0,12,.05,520,asphalt);box(scene,0,.02,n*38,520,.05,12,asphalt);
  box(scene,n*38+7,.07,0,2,.13,520,walk);box(scene,n*38-7,.07,0,2,.13,520,walk);
  box(scene,0,.07,n*38+7,520,.13,2,walk);box(scene,0,.07,n*38-7,520,.13,2,walk);
  for(let k=-250;k<260;k+=14){box(scene,n*38,.06,k,.15,.02,5,white);box(scene,k,.06,n*38,5,.02,.15,white)}}
 const buildingMats=[0x647a7e,0x887b6b,0x536b78,0x777b72,0x596b60,0x8b8c83].map(c=>mat(c));
-for(let x=-240;x<=240;x+=19)for(let z=-240;z<=240;z+=19){if(Math.abs(x%38)<14||Math.abs(z%38)<14)continue;
+const storeLots=[[-19,-19],[19,-19],[-19,19],[19,19],[-95,-19],[95,19]];
+for(let x=-240;x<=240;x+=19)for(let z=-240;z<=240;z+=19){if(Math.abs(x%38)<14||Math.abs(z%38)<14)continue;if(storeLots.some(([sx,sz])=>sx===x&&sz===z))continue;
  let h=9+Math.random()*42,w=8+Math.random()*6,d=8+Math.random()*6;
  box(scene,x,h/2,z,w,h,d,buildingMats[Math.floor(Math.random()*buildingMats.length)]);
  for(let yy=3;yy<h-2;yy+=4)for(let xx=-w/2+1;xx<w/2-1;xx+=2.6)box(scene,x+xx,yy,z-d/2-.05,.9,1.25,.08,glass);
  if(Math.random()>.6)box(scene,x,h+1,z,2,2,2,mat(0x424b4e));}
 // Landmark towers and parks
-for(const [x,z,c] of [[-76,-76,0x236d78],[76,-76,0x6a4c78],[-76,76,0x8a633a],[76,76,0x426b4c]]){box(scene,x,19,z,17,38,17,mat(c));box(scene,x,39,z,20,1,20,mat(0x1b252b))}
+for(const [x,z,c] of [[-95,-95,0x236d78],[95,-95,0x6a4c78],[-95,95,0x8a633a],[95,95,0x426b4c]]){box(scene,x,19,z,17,38,17,mat(c));box(scene,x,39,z,20,1,20,mat(0x1b252b))}
 for(let i=0;i<170;i++){let x=(Math.random()-.5)*470,z=(Math.random()-.5)*470;if(Math.abs(x%38)<12||Math.abs(z%38)<12)continue;box(scene,x,1.3,z,.6,2.6,.6,mat(0x5b4432));let crown=new THREE.Mesh(new THREE.SphereGeometry(2.2,8,7),mat(0x28533b));crown.position.set(x,3.8,z);scene.add(crown)}
 // Player model with articulated limbs
 const player=new THREE.Group();scene.add(player);const skin=mat(0x70452f),hoodie=mat(0x171d24),pants=mat(0x242b32),shoe=mat(0xe5e4dc),gold=mat(0xc5a34a,.3,.7);
@@ -84,31 +92,46 @@ function makeCar(x,z,color,traffic=false,axis=0,dir=1){let g=new THREE.Group();s
  cars.push({group:g,speed:0,occupied:false,traffic,axis,dir,baseX:x,baseZ:z});return g}
 for(let i=0;i<28;i++){let axis=i%2, lane=(Math.floor(i/2)%4-1.5)*3.2, along=-210+(i*47)%420;makeCar(axis?lane:along,axis?along:lane,carColors[i%carColors.length],true,axis,i%3?1:-1)}
 for(let i=0;i<16;i++){let axis=i%2,lane=(Math.floor(i/2)%4-1.5)*3.2,along=-160+(i*37)%320;makeCar(axis?lane:along,axis?along:lane,carColors[(i+2)%carColors.length])}
+// Police patrol units: visible patrol behavior and a non-combat wanted/search meter.
+const policeUnits=[];for(let i=0;i<3;i++){let g=makeCar(-150+i*150,8,0x172b48,true,0,1);let carRec=cars.find(c=>c.group===g);carRec.traffic=false;let red=box(g,-.42,1.62,-.15,.34,.16,.3,mat(0xff3344,.25));let blue=box(g,.42,1.62,-.15,.34,.16,.3,mat(0x3388ff,.25));policeUnits.push({g,carRec,red,blue,phase:i*2})}
+// A marked civic security zone gives the wanted meter a clear, fictional trigger.
+const station=box(scene,114,5,114,18,10,15,mat(0x52616d));box(scene,114,10,114,20,.8,17,mat(0x283e55));box(scene,114,3,106,5,5,.2,glass);let stationSign=box(scene,114,8,106,10,1,.25,mat(0x345d83));let enteredRestricted=false;
+function setWanted(v){wantedLevel=THREE.MathUtils.clamp(v,0,5);$('wanted').style.display=wantedLevel?'block':'none';$('stars').textContent='★'.repeat(wantedLevel)+'☆'.repeat(5-wantedLevel);wantedTimer=0}
+
 // NPCs, simple pedestrian walk cycles and sidewalk wandering
-const npcs=[];const npcMats=[mat(0x3c536e),mat(0x7a493b),mat(0x6c7045),mat(0x34343b),mat(0x8a7890)];
-for(let i=0;i<46;i++){let g=new THREE.Group();scene.add(g);let x=(Math.random()-.5)*430,z=(Math.random()-.5)*430;
+const npcs=[];const npcMats=[0x3c536e,0x7a493b,0x6c7045,0x34343b,0x8a7890,0x9b6d38,0x315e55,0x8b3546,0x52627c,0xb0a28b].map(c=>mat(c));const skinTones=[0x42291f,0x70452f,0x966447,0xb9825d,0xd4a17a,0xe0b995,0xefd0ad].map(c=>mat(c));const hairMats=[0x171311,0x3b2418,0x6b482b,0xaaa18d,0x392d43,0x8b3430].map(c=>mat(c));
+for(let i=0;i<100;i++){let g=new THREE.Group();scene.add(g);let x=(Math.random()-.5)*430,z=(Math.random()-.5)*430;
  if(Math.abs(x%38)<9)x+=Math.sign(x||1)*10;if(Math.abs(z%38)<9)z+=Math.sign(z||1)*10;
  box(g,0,1.1,0,.48,.85,.3,npcMats[i%npcMats.length]);let h=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),skin);h.position.y=1.7;g.add(h);
  let l1=box(g,-.13,.48,0,.16,.75,.18,pants),l2=box(g,.13,.48,0,.16,.75,.18,pants);
  npcs.push({g,l1,l2,x,z,phase:Math.random()*6,dir:Math.random()*6.28})}
-let cash=500,inCar=false,activeCar=null,camYaw=0,camPitch=.2,moveX=0,moveY=0,sprint=false,jump=false,jumpV=0,clock=0,toastTimer;
+let cash=(()=>{try{return Number(localStorage.getItem('cityNightsCash'))||500}catch(e){return 500}})(),inCar=false,activeCar=null,camYaw=0,camPitch=.2,moveX=0,moveY=0,sprint=false,jump=false,jumpV=0,clock=0,toastTimer;let firstPerson=false,insideStore=null,wantedLevel=0,wantedTimer=0,weatherMode=0,dayTime=0;
 function toast(t){$('toast').textContent=t;$('toast').style.opacity=1;clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').style.opacity=0,2000)}
-function hud(){$('cash').textContent='$'+cash.toLocaleString();$('mode').textContent=inCar?'DRIVING':'ON FOOT';$('district').textContent=Math.abs(player.position.x)>120?'EASTSIDE':Math.abs(player.position.z)>120?'UPTOWN':'DOWNTOWN'}
-const missionList=[['Parcel Run','Deliver a package to the marked location'],['City Courier','Make a second delivery across town'],['Transit Shift','Pick up a passenger at the station'],['Park Cleanup','Collect supplies at the city park'],['Night Dispatch','Deliver an urgent envelope'],['Market Supply','Bring supplies to the corner market'],['Downtown Errand','Complete a timed city errand'],['Neighborhood Help','Drop off a community care package']];
+function hud(){try{localStorage.setItem('cityNightsCash',String(cash))}catch(e){}$('cash').textContent='$'+cash.toLocaleString();$('mode').textContent=inCar?'DRIVING':'ON FOOT';$('district').textContent=Math.abs(player.position.x)>120?'EASTSIDE':Math.abs(player.position.z)>120?'UPTOWN':'DOWNTOWN'}
+const missionList=[['Parcel Run','Deliver a package to the marked location'],['City Courier','Make a second delivery across town'],['Transit Shift','Pick up a passenger at the station'],['Park Cleanup','Collect supplies at the city park'],['Night Dispatch','Deliver an urgent envelope'],['Market Supply','Bring supplies to the corner market'],['Downtown Errand','Complete a timed city errand'],['Neighborhood Help','Drop off a community care package'],['Harbor Courier','Deliver a sealed parcel to the waterfront'],['Museum Delivery','Bring supplies to the museum'],['Park Volunteer','Visit the community garden'],['Hotel Pickup','Collect a guest package'],['Studio Runner','Deliver equipment to the arts studio'],['Library Return','Return a book to the library'],['Food Bank Run','Bring groceries to the food bank'],['Taxi Shift','Pick up a rider at the transit hub'],['Boardwalk Errand','Deliver a package to the boardwalk'],['Campus Courier','Bring documents to the campus'],['Market Restock','Deliver boxes to the market'],['Community Patrol','Check in at three neighborhood points']];
 let missionIndex=0,missionActive=false,missionTarget=new THREE.Vector3(90,0,-90),marker=new THREE.Group();scene.add(marker);
 let ring=new THREE.Mesh(new THREE.TorusGeometry(2,.16,8,32),mat(0x36c8ff));ring.rotation.x=Math.PI/2;marker.add(ring);let beam=new THREE.Mesh(new THREE.CylinderGeometry(.12,.7,5,16,1,true),new THREE.MeshBasicMaterial({color:0x35aaff,transparent:true,opacity:.22}));beam.position.y=2.5;marker.add(beam);marker.visible=false;
 function beginMission(i){missionIndex=i;missionActive=true;missionTarget.set((i%2? -1:1)*(75+(i%4)*25),0,(i%3?1:-1)*(70+(i%5)*22));marker.position.copy(missionTarget);marker.visible=true;$('task').textContent=missionList[i][0]+': reach the marker';closeModal();toast('Mission started: '+missionList[i][0])}
 function closeModal(){$('modal').style.display='none'}
 function showMissions(){ $('modalTitle').textContent='CITY MISSIONS';$('modalBody').innerHTML=missionList.map((m,i)=>`<div class="item"><div><b>${m[0]}</b><br><span class="small">${m[1]}</span></div><button data-m="${i}">START · $10,000</button></div>`).join('');$('modal').style.display='flex';$('modalBody').querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>beginMission(+b.dataset.m))}
 const shopItems=[['Pulse Tool',1800,'A harmless arcade energy gadget'],['Shield Module',2600,'Temporary protective field'],['Scanner',950,'Highlights mission markers'],['Smoke Decoy',1400,'Creates a visual distraction'],['Neon Hoodie',2200,'Streetwear outfit'],['City Sneakers',1600,'New footwear']];
-function showShop(){$('modalTitle').textContent='CITY STORES';$('modalBody').innerHTML=shopItems.map((it,i)=>`<div class="item"><div><b>${it[0]}</b><br><span class="small">${it[2]}</span></div><button data-s="${i}">BUY $${it[1].toLocaleString()}</button></div>`).join('');$('modal').style.display='flex';$('modalBody').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{let it=shopItems[+b.dataset.s];if(cash<it[1])toast('Not enough cash');else{cash-=it[1];hud();toast(it[0]+' purchased')}})}
+// Physical storefronts with walk-in interiors. Store interiors are built in their own visible rooms.
+const stores=[];const storeData=[{name:'THREADS',type:'clothing',x:-19,z:-19,color:0xb34b75},{name:'BYTE MART',type:'convenience',x:19,z:-19,color:0x43a6a0},{name:'AUTO HOUSE',type:'garage',x:-19,z:19,color:0xd19a43},{name:'CITY MARKET',type:'market',x:19,z:19,color:0x57945a},{name:'NIGHT CAFE',type:'cafe',x:-95,z:-19,color:0x9a6ac0},{name:'STYLE LAB',type:'clothing',x:95,z:19,color:0x4e83bd}];
+for(const data of storeData){let g=new THREE.Group();g.position.set(data.x,0,data.z);scene.add(g);box(g,0,4.5,0,13,9,10,mat(0x4a5559));box(g,0,2.3,5.08,4.2,4.6,.18,glass);box(g,0,7.4,5.16,12,.9,.25,mat(data.color));let sign=box(g,0,7.42,5.32,8,.55,.08,mat(data.color));let label=new THREE.Mesh(new THREE.PlaneGeometry(7.4,.42),new THREE.MeshBasicMaterial({color:0xffffff}));label.position.set(0,7.42,5.39);g.add(label);
+ let room=new THREE.Group();scene.add(room);room.position.set(data.x,0,data.z);box(room,0,.08,-.5,10,.16,9,mat(0x655b50));box(room,-5,2.5,-.5,.18,5,9,mat(0x77716a));box(room,5,2.5,-.5,.18,5,9,mat(0x77716a));box(room,0,5,-.5,10,.18,9,mat(0x77716a));box(room,0,2.5,-5,10,5,.18,mat(0x77716a));box(room,0,1.1,-2,6,.8,1.2,mat(data.color));for(let k=0;k<5;k++)box(room,-3.7+k*1.8,.65,-3.5,.55,.7,.55,mat([0xe6b64c,0x63a5a0,0xb35b6d,0x8e9bb4][k%4]));
+ // Hide room until entered; it appears at the storefront location after player walks through the door.
+ room.visible=false;stores.push({...data,g,room,door:new THREE.Vector3(data.x,0,data.z+6)});}
+function enterStore(st){insideStore=st;st.g.visible=false;st.room.visible=true;player.position.set(st.x,0,st.z+1);toast('Welcome to '+st.name+' — browse the displays');$('task').textContent='Inside '+st.name+' · interact to shop';$('interact').textContent='EXIT STORE';}
+function leaveStore(){if(!insideStore)return;insideStore.room.visible=false;insideStore.g.visible=true;player.position.set(insideStore.x,0,insideStore.z+8);toast('Back on the street');insideStore=null;$('interact').textContent='INTERACT';}
+function nearbyStore(){let best=null,d=7;for(const st of stores){let q=Math.hypot(player.position.x-st.x,player.position.z-(st.z+6));if(q<d){d=q;best=st}}return best}
+function showShop(){$('modalTitle').textContent=insideStore?insideStore.name+' · DISPLAY ITEMS':'CITY STORES';$('modalBody').innerHTML=shopItems.map((it,i)=>`<div class="item"><div><b>${it[0]}</b><br><span class="small">${it[2]}</span></div><button data-s="${i}">BUY $${it[1].toLocaleString()}</button></div>`).join('');$('modal').style.display='flex';$('modalBody').querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{let it=shopItems[+b.dataset.s];if(cash<it[1])toast('Not enough cash');else{cash-=it[1];hud();toast(it[0]+' purchased')}})}
 function showPhone(){$('phone').style.display='block';$('phoneContent').innerHTML=`<b>CONTACTS</b><p>City Dispatch — 555-0100<br>Auto Service — 555-0144<br>Clothing Store — 555-0182</p><button id="msg">MESSAGES</button><button id="contacts">CONTACTS</button><button id="calls">CALL DISPATCH</button><div id="phoneExtra"></div>`;$('msg').onclick=()=> $('phoneExtra').innerHTML='<p><b>Messages</b><br>Dispatch: New city jobs are available.<br>Store: Fresh streetwear just arrived.</p>';$('contacts').onclick=()=> $('phoneExtra').innerHTML='<p>Dispatch · Auto Service · Clothing Store</p>';$('calls').onclick=()=> $('phoneExtra').innerHTML='<p>Dispatch: Check the Missions app for available work.</p>'}
-function interact(){if(inCar){inCar=false;activeCar.occupied=false;player.visible=true;player.position.copy(activeCar.group.position);player.position.x+=2.8;activeCar=null;$('interact').textContent='ENTER CAR';toast('Exited vehicle');return}
+function interact(){if(insideStore){leaveStore();return}let st=nearbyStore();if(st){enterStore(st);return}if(inCar){inCar=false;activeCar.occupied=false;player.visible=true;player.position.copy(activeCar.group.position);player.position.x+=2.8;activeCar=null;$('interact').textContent='INTERACT';toast('Exited vehicle');return}
  let best=null,d=7;for(let c of cars){if(c.traffic)continue;let q=c.group.position.distanceTo(player.position);if(q<d){d=q;best=c}}
- if(!best){toast('Move closer to a parked car');return}activeCar=best;inCar=true;best.occupied=true;player.visible=false;$('interact').textContent='EXIT CAR';toast('Entering vehicle…')}
-$('start').onclick=()=>{$('menu').style.display='none';toast('Welcome to CITY NIGHTS')};
-$('interact').onclick=interact;$('jobBtn').onclick=showMissions;$('shopBtn').onclick=showShop;$('modalClose').onclick=closeModal;
-$('phoneBtn').onclick=showPhone;$('phoneClose').onclick=()=>$('phone').style.display='none';
+ if(!best){toast('Walk up to a store door or parked car');return}activeCar=best;inCar=true;best.occupied=true;player.visible=false;$('interact').textContent='EXIT CAR';toast('Entering vehicle…')}
+$('start').onclick=()=>{$('menu').style.display='none';try{screen.orientation?.lock?.('landscape').catch(()=>{})}catch(e){}toast('Welcome to CITY NIGHTS')};
+$('interact').onclick=interact;$('jobBtn').onclick=showMissions;$('shopBtn').onclick=()=>{if(insideStore)showShop();else{let st=nearbyStore();if(st)enterStore(st);else toast('Walk up to a storefront first')}};$('modalClose').onclick=closeModal;$('cameraBtn').onclick=()=>{firstPerson=!firstPerson;$('cameraBtn').textContent=firstPerson?'1ST PERSON':'3RD PERSON';toast(firstPerson?'First-person view':'Third-person view')};$('weatherBtn').onclick=()=>{weatherMode=(weatherMode+1)%3;rain.visible=weatherMode===1;toast(['Weather: clear','Weather: rain','Weather: fog'][weatherMode]);scene.fog.density=0;scene.fog.near=weatherMode===2?35:100;scene.fog.far=weatherMode===2?180:420;scene.fog.color.setHex(weatherMode===2?0x77838a:0x819eae)};
+$('phoneBtn').onclick=showPhone;$('phoneClose').onclick=()=>$('phone').style.display='none';$('phoneClose').onclick=()=>$('phone').style.display='none';
 $('jump').onclick=()=>{if(!inCar&&!jump){jump=true;jumpV=6}};$('sprint').onpointerdown=()=>sprint=true;$('sprint').onpointerup=$('sprint').onpointercancel=()=>sprint=false;
 const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')interact();if(e.code==='KeyM')showMissions();if(e.code==='KeyP')showPhone();if(e.code==='Space'&&!inCar&&!jump){jump=true;jumpV=6}});
 addEventListener('keyup',e=>keys[e.code]=false);
@@ -136,10 +159,16 @@ function animate(){requestAnimationFrame(animate);let dt=Math.min(clock3.getDelt
  // Autonomous traffic moves along long straight city avenues and wraps around.
  for(let c of cars)if(c.traffic){let v=12;c.group.position[c.axis?'z':'x']+=c.dir*v*dt;if(Math.abs(c.group.position[c.axis?'z':'x'])>255)c.group.position[c.axis?'z':'x']=-255;c.group.rotation.y=c.axis?(c.dir>0?0:Math.PI):(c.dir>0?Math.PI/2:-Math.PI/2)}
  // Pedestrians wander near sidewalks and animate legs.
- for(let n of npcs){n.phase+=dt*5;n.x+=Math.sin(n.dir)*dt*1.1;n.z+=Math.cos(n.dir)*dt*1.1;if(Math.abs(n.x)>245||Math.abs(n.z)>245)n.dir+=Math.PI;n.g.position.set(n.x,0,n.z);n.g.rotation.y=n.dir;n.l1.rotation.x=Math.sin(n.phase)*.45;n.l2.rotation.x=-Math.sin(n.phase)*.45}
- marker.rotation.y+=dt;if(missionActive&&player.position.distanceTo(missionTarget)<6){missionActive=false;marker.visible=false;cash+=10000;$('task').textContent=missionList[missionIndex][0]+' complete · +$10,000';toast('MISSION COMPLETE · +$10,000');hud()}
- hud();
+ for(let n of npcs){n.phase+=dt*5;n.x+=Math.sin(n.dir)*dt*n.pace;n.z+=Math.cos(n.dir)*dt*n.pace;if(Math.abs(n.x)>245||Math.abs(n.z)>245)n.dir+=Math.PI;n.g.position.set(n.x,0,n.z);n.g.rotation.y=n.dir;n.l1.rotation.x=Math.sin(n.phase)*.45;n.l2.rotation.x=-Math.sin(n.phase)*.45}
+ // Police light bars pulse; patrol units approach during a city alert.
+  for(const p of policeUnits){let pulse=(Math.sin(clock*8+p.phase)+1)/2;p.red.material.emissive.setHex(0xff0011);p.blue.material.emissive.setHex(0x0033ff);p.red.material.emissiveIntensity=pulse*2;p.blue.material.emissiveIntensity=(1-pulse)*2;if(wantedLevel>0){let dx=player.position.x-p.g.position.x,dz=player.position.z-p.g.position.z,dist=Math.hypot(dx,dz);if(dist>8){p.g.position.x+=dx/dist*dt*(7+wantedLevel);p.g.position.z+=dz/dist*dt*(7+wantedLevel);p.g.rotation.y=Math.atan2(dx,dz)}}}
+  if(Math.hypot(player.position.x-114,player.position.z-114)<17&&!enteredRestricted){enteredRestricted=true;setWanted(Math.max(1,wantedLevel));toast('Restricted civic zone entered · City alert') }if(Math.hypot(player.position.x-114,player.position.z-114)>24)enteredRestricted=false;
+  if(wantedLevel>0){wantedTimer+=dt;if(wantedTimer>38){setWanted(wantedLevel-1);toast('City alert cooling down')}}
+  if(rain.visible){let a=rain.geometry.attributes.position;for(let i=0;i<rainCount;i++){a.array[i*3+1]-=dt*32;if(a.array[i*3+1]<0){a.array[i*3+1]=48;a.array[i*3]=(Math.random()-.5)*180;a.array[i*3+2]=(Math.random()-.5)*180}}a.needsUpdate=true}
+  dayTime=(dayTime+dt*.0025)%(Math.PI*2);let daylight=(Math.sin(dayTime)+1)/2;sun.intensity=.35+daylight*2.1;hemi.intensity=.45+daylight*1.7;scene.background.setRGB(.025+daylight*.48,.045+daylight*.55,.09+daylight*.58);
+  marker.rotation.y+=dt;if(missionActive&&player.position.distanceTo(missionTarget)<6){missionActive=false;marker.visible=false;cash+=10000;$('task').textContent=missionList[missionIndex][0]+' complete · +$10,000';toast('MISSION COMPLETE · +$10,000');hud()}
+ hud();let near=nearbyStore();if(!inCar&&!insideStore&&near){$('interact').textContent='ENTER '+near.name}else if(!inCar&&!insideStore){$('interact').textContent='INTERACT'}
  }
- let target=inCar&&activeCar?activeCar.group.position:player.position;let desired=new THREE.Vector3(target.x+Math.sin(camYaw)*13,target.y+5+camPitch*8,target.z+Math.cos(camYaw)*13);camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(target.x,target.y+1.4,target.z);renderer.render(scene,camera)}
+ let target=inCar&&activeCar?activeCar.group.position:player.position;let desired,look;if(firstPerson&&!inCar){let eye=new THREE.Vector3(target.x,target.y+2.05,target.z);desired=eye;look=new THREE.Vector3(eye.x-Math.sin(camYaw)*Math.cos(camPitch)*12,eye.y+Math.sin(camPitch)*12,eye.z-Math.cos(camYaw)*Math.cos(camPitch)*12)}else{desired=new THREE.Vector3(target.x+Math.sin(camYaw)*13,target.y+5+camPitch*8,target.z+Math.cos(camYaw)*13);look=new THREE.Vector3(target.x,target.y+1.4,target.z)}camera.position.lerp(desired,1-Math.pow(.00008,dt));camera.lookAt(look);renderer.render(scene,camera)}
 animate();addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script></body></html>
